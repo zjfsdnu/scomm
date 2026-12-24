@@ -1,7 +1,7 @@
 [app]
 name = "SCOMM Viva"
 id = "dev.scomm.viva"
-version = "1.0.2"
+version = "1.0.4"
 executable = "SCOMMViva"
 package = "."
 

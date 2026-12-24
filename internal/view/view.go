@@ -21,7 +21,7 @@ import (
 
 const (
 	serialWidth = 240
-	Version     = "1.0.2"
+	Version     = "1.0.4"
 )
 
 var (
@@ -104,6 +104,11 @@ type Model struct {
 }
 
 func New(settings console.Settings, path, notice string) *Model {
+	for i := range settings.Drafts {
+		if settings.Drafts[i].Newline == "" {
+			settings.Drafts[i].Newline = "LF"
+		}
+	}
 	settings.Width = max(settings.Width, 820)
 	settings.Height = max(settings.Height, 600)
 	settings.ToolWidth = min(480, max(264, settings.ToolWidth))
@@ -477,7 +482,7 @@ func convertDraftFormat(p *console.Payload, wasHex bool) error {
 		if err != nil {
 			return fmt.Errorf("无法转换为 ASCII: %w", err)
 		}
-		p.Data = console.Decode(b, p.Encoding)
+		p.Data = console.NormalizeNewlines(console.Decode(b, p.Encoding), p.Newline)
 		return nil
 	}
 	content := *p

@@ -176,6 +176,9 @@ func (m *Model) sendControls() {
 			ui.Select(&p.Encoding, encodings, label).Label("发送编码").Grow(1)
 		}
 	})
+	if p.Format != "HEX" {
+		ui.Select(&p.Newline, []string{"LF", "CR", "CRLF"}, label).Label("内容换行").FillWidth()
+	}
 	ui.Row().FillWidth().Gap(4).Items(ui.Center).Children(func() {
 		ui.Checkbox(&m.loop, "循环发送")
 		ui.TextField(&m.cfg.LoopMS, "循环间隔（毫秒）", "1000").Grow(1).ReadOnly(!m.loop)

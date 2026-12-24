@@ -1,3 +1,2 @@
-type,name,enabled,format,encoding,data,escapes,at_crlf,suffix,checksum,fixed_hex,delay_ms,shortcut,match_mode,match
-quick,查询版本,true,文本,UTF-8,AT+GMR,false,true,无,无,,0,Ctrl+Alt+1,,
-
+type,name,enabled,format,encoding,data,escapes,at_crlf,suffix,checksum,fixed_hex,delay_ms,shortcut,match_mode,match,newline
+quick,查询版本,true,文本,UTF-8,AT+GMR,false,true,无,无,,0,Ctrl+Alt+1,,,LF

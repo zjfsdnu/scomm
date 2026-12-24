@@ -10,16 +10,19 @@ import (
 	"strings"
 )
 
-var csvColumns = []string{"type", "name", "enabled", "format", "encoding", "data", "escapes", "at_crlf", "suffix", "checksum", "fixed_hex", "delay_ms", "shortcut", "match_mode", "match"}
+var (
+	csvColumns            = []string{"type", "name", "enabled", "format", "encoding", "data", "escapes", "at_crlf", "suffix", "checksum", "fixed_hex", "delay_ms", "shortcut", "match_mode", "match"}
+	csvColumnsWithNewline = append(append([]string(nil), csvColumns...), "newline")
+)
 
 func ExportCSV(w io.Writer, kind string, rows []Rule) error {
 	out := csv.NewWriter(w)
-	if err := out.Write(csvColumns); err != nil {
+	if err := out.Write(csvColumnsWithNewline); err != nil {
 		return err
 	}
 	for _, r := range rows {
 		if err := out.Write([]string{kind, r.Name, strconv.FormatBool(r.Enabled), r.Format, r.Encoding, r.Data, strconv.FormatBool(r.Escapes),
-			strconv.FormatBool(r.AT), r.Suffix, r.Checksum, r.Fixed, strconv.Itoa(r.DelayMS), r.Shortcut, r.MatchMode, r.Match}); err != nil {
+			strconv.FormatBool(r.AT), r.Suffix, r.Checksum, r.Fixed, strconv.Itoa(r.DelayMS), r.Shortcut, r.MatchMode, r.Match, r.Newline}); err != nil {
 			return err
 		}
 	}
@@ -35,7 +38,8 @@ func ImportCSV(input io.Reader, kind string) ([]Rule, error) {
 		return nil, err
 	}
 	h[0] = strings.TrimPrefix(h[0], "\ufeff")
-	if !slices.Equal(h, csvColumns) {
+	hasNewline := slices.Equal(h, csvColumnsWithNewline)
+	if !hasNewline && !slices.Equal(h, csvColumns) {
 		return nil, errors.New("CSV 列名与 SCOMM Viva 格式不符")
 	}
 	var rows []Rule
@@ -61,7 +65,11 @@ func ImportCSV(input io.Reader, kind string) ([]Rule, error) {
 		if e1 != nil || e2 != nil || e3 != nil || e4 != nil || delay < 0 || delay > 600000 {
 			return nil, fmt.Errorf("第 %d 行布尔值或延迟无效", n)
 		}
-		p := Payload{Format: fields[3], Encoding: fields[4], Data: fields[5], Escapes: escapes, AT: at, Suffix: fields[8], Checksum: fields[9], Fixed: fields[10]}
+		newline := ""
+		if hasNewline {
+			newline = fields[15]
+		}
+		p := Payload{Format: fields[3], Encoding: fields[4], Data: fields[5], Newline: newline, Escapes: escapes, AT: at, Suffix: fields[8], Checksum: fields[9], Fixed: fields[10]}
 		if err := ValidatePayload(p); err != nil {
 			return nil, fmt.Errorf("第 %d 行: %w", n, err)
 		}
@@ -78,6 +86,9 @@ func ValidatePayload(p Payload) error {
 	}
 	if !slices.Contains([]string{"无", "CRLF", "CR", "LF"}, p.Suffix) {
 		return errors.New("换行选项无效")
+	}
+	if p.Newline != "" && !slices.Contains([]string{"LF", "CR", "CRLF"}, p.Newline) {
+		return errors.New("内容换行符无效")
 	}
 	if len(p.Data) > 65536 {
 		return errors.New("单条指令最多 64 KiB")

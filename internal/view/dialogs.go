@@ -65,6 +65,12 @@ func (m *Model) payloadOptions(p *console.Payload) {
 		ui.Column().Grow(1).Children(func() { pick("发送换行", &p.Suffix, []string{"无", "CRLF", "LF", "CR"}) })
 		ui.Column().Grow(1).Children(func() { pick("自动追加校验", &p.Checksum, console.Algorithms) })
 	})
+	if p.Format != "HEX" {
+		if p.Newline == "" {
+			p.Newline = "LF"
+		}
+		pick("内容换行", &p.Newline, []string{"LF", "CR", "CRLF"})
+	}
 	if p.Checksum == "固定字节" {
 		field("固定字节（HEX）", &p.Fixed, "AA BB")
 	}

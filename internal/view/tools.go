@@ -109,7 +109,7 @@ func (m *Model) commandTools() {
 	ui.Row().FillWidth().Gap(5).Items(ui.Center).Children(func() {
 		if ui.Button("新建").Clicked() {
 			m.openEditor(tool, -1, console.Rule{
-				Command: console.Command{Enabled: true, Payload: console.Payload{Format: "文本", Encoding: "UTF-8", Checksum: "无", Suffix: "无"}}, MatchMode: "文本"})
+				Command: console.Command{Enabled: true, Payload: console.Payload{Format: "文本", Encoding: "UTF-8", Newline: "LF", Checksum: "无", Suffix: "无"}}, MatchMode: "文本"})
 		}
 		if ui.Button("导入 CSV").Clicked() {
 			m.importRows(tool)
@@ -233,6 +233,9 @@ func (m *Model) runBatch() {
 }
 
 func (m *Model) openEditor(tool string, index int, row console.Rule) {
+	if row.Payload.Newline == "" {
+		row.Payload.Newline = "LF"
+	}
 	m.editOpen, m.editTool, m.editIndex, m.edit, m.editDelay = true, tool, index, row, strconv.Itoa(row.DelayMS)
 }
 

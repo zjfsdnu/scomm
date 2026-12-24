@@ -26,7 +26,7 @@ mv "${linux_archives[0]}" "$staged/SCOMMViva-linux-amd64.tar.gz"
 
 zip -q "$staged/SCOMMViva-docs.zip" README.md docs/quick.csv docs/batch.csv docs/reply.csv
 cat > "$staged/README.md" <<'RELEASE_README'
-# SCOMM Viva 1.0.2 发布包
+# SCOMM Viva 1.0.4 发布包
 
 | 平台 | 安装方式 |
 | --- | --- |

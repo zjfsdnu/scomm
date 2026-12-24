@@ -50,7 +50,7 @@ func Defaults() Settings {
 		Network: comm.NetworkConfig{Mode: "TCP Client", Family: "IPv4", Local: "127.0.0.1:0", Remote: "127.0.0.1:8080", Filter: "关闭"},
 		Width:   1280, Height: 800, ToolWidth: 300, HideTools: true, EnterSend: true, Follow: true, Timestamp: true, Wrap: true, RXEncoding: "UTF-8",
 		FrameMax: "4096", FrameIdle: "20", LoopMS: "1000", Repeat: "1",
-		Drafts: [2]Payload{{Format: "文本", Encoding: "UTF-8", Suffix: "无", Checksum: "无"}, {Format: "文本", Encoding: "UTF-8", Suffix: "无", Checksum: "无"}},
+		Drafts: [2]Payload{{Format: "文本", Encoding: "UTF-8", Suffix: "无", Checksum: "无", Newline: "LF"}, {Format: "文本", Encoding: "UTF-8", Suffix: "无", Checksum: "无", Newline: "LF"}},
 	}
 }
 

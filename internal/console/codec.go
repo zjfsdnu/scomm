@@ -17,7 +17,22 @@ import (
 
 type Payload struct {
 	Data, Format, Encoding, Suffix, Checksum, Fixed string
+	Newline                                         string
 	Escapes, AT                                     bool
+}
+
+// NormalizeNewlines converts line breaks in text to LF, CR or CRLF.
+func NormalizeNewlines(text, newline string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	switch newline {
+	case "CR":
+		return strings.ReplaceAll(text, "\n", "\r")
+	case "CRLF":
+		return strings.ReplaceAll(text, "\n", "\r\n")
+	default:
+		return text
+	}
 }
 
 func Hex(s string) ([]byte, error) {
@@ -144,7 +159,7 @@ func (p Payload) Bytes() ([]byte, error) {
 	case "HEX":
 		data, err = Hex(p.Data)
 	case "", "文本":
-		data, err = textBytes(p.Data, p.Encoding, p.Escapes)
+		data, err = textBytes(NormalizeNewlines(p.Data, p.Newline), p.Encoding, p.Escapes)
 	default:
 		return nil, errors.New("未知数据格式")
 	}

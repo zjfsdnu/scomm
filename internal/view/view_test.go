@@ -200,11 +200,22 @@ func TestSendFormatAndChannelFollowTabs(t *testing.T) {
 	if err := s.Expect("state", "发送内容", "value=AB"); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.Expect("exists", "内容换行"); err != nil {
+		t.Fatal(err)
+	}
+	click("内容换行")
+	click("CRLF")
+	if m.cfg.Drafts[0].Newline != "CRLF" {
+		t.Fatalf("newline setting: %+v", m.cfg.Drafts[0])
+	}
 	click("HEX")
 	if m.cfg.Drafts[0].Format != "HEX" || m.cfg.Drafts[0].Data != "41 42" {
 		t.Fatalf("ASCII to HEX: %+v", m.cfg.Drafts[0])
 	}
 	if err := s.Expect("state", "发送内容", "value=41 42"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Expect("absent", "内容换行"); err != nil {
 		t.Fatal(err)
 	}
 	click("ASCII")
@@ -224,5 +235,39 @@ func TestSendFormatAndChannelFollowTabs(t *testing.T) {
 	}
 	if err := s.Expect("state", "发送内容", "value=AB"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestQuickCommandNewlineOption(t *testing.T) {
+	settings := console.Defaults()
+	settings.Quick = []console.Command{{Name: "多行", Enabled: true, Payload: console.Payload{
+		Format: "文本", Encoding: "UTF-8", Suffix: "无", Checksum: "无", Data: "a\nb"}}}
+	m := New(settings, "", "")
+	t.Cleanup(m.Close)
+	s, err := headless.Open(m.Config(), nil, headless.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	click := func(name string) {
+		t.Helper()
+		if err := s.ClickLabel(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	click("快捷指令")
+	click("编辑")
+	if err := s.Expect("exists", "内容换行"); err != nil {
+		t.Fatal(err)
+	}
+	click("内容换行")
+	click("CRLF")
+	click("保存指令")
+	if m.cfg.Quick[0].Newline != "CRLF" {
+		t.Fatalf("quick command newline: %+v", m.cfg.Quick[0])
+	}
+	got, err := m.cfg.Quick[0].Bytes()
+	if err != nil || string(got) != "a\r\nb" {
+		t.Fatalf("quick command bytes: %q %v", got, err)
 	}
 }

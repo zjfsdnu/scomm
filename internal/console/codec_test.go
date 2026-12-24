@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -26,6 +27,16 @@ func TestCodecAndChecksums(t *testing.T) {
 	if got, err = p.Bytes(); err != nil || string(got) != "AT+GMR\r\n" {
 		t.Fatalf("%q %v", got, err)
 	}
+	for newline, want := range map[string]string{"LF": "a\nb", "CR": "a\rb", "CRLF": "a\r\nb", "": "a\nb"} {
+		p = Payload{Data: "a\r\nb", Format: "文本", Encoding: "UTF-8", Newline: newline}
+		if got, err = p.Bytes(); err != nil || string(got) != want {
+			t.Fatalf("newline %q: %q %v", newline, got, err)
+		}
+	}
+	p = Payload{Data: "a\\nb", Format: "文本", Encoding: "UTF-8", Newline: "CRLF", Escapes: true}
+	if got, err = p.Bytes(); err != nil || string(got) != "a\nb" {
+		t.Fatalf("escaped newline: %q %v", got, err)
+	}
 	p = Payload{Data: "0", Format: "HEX"}
 	if _, err = p.Bytes(); err == nil {
 		t.Fatal("accepted incomplete HEX byte")
@@ -34,6 +45,7 @@ func TestCodecAndChecksums(t *testing.T) {
 
 func TestCSVRoundTrip(t *testing.T) {
 	original := replyRule("规则, 甲", "^PING", "line 1\nline 2")
+	original.Payload.Newline = "CRLF"
 	var b bytes.Buffer
 	if err := ExportCSV(&b, "reply", []Rule{original}); err != nil {
 		t.Fatal(err)
@@ -44,6 +56,15 @@ func TestCSVRoundTrip(t *testing.T) {
 	}
 	if err := ValidateRules([]Rule{original}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCSVImportsLegacyColumns(t *testing.T) {
+	input := "type,name,enabled,format,encoding,data,escapes,at_crlf,suffix,checksum,fixed_hex,delay_ms,shortcut,match_mode,match\n" +
+		"quick,旧指令,true,文本,UTF-8,AT,false,false,无,无,,0,,,\n"
+	got, err := ImportCSV(strings.NewReader(input), "quick")
+	if err != nil || len(got) != 1 || got[0].Newline != "" {
+		t.Fatalf("legacy CSV: %+v %v", got, err)
 	}
 }
 

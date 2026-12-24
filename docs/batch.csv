@@ -1,0 +1,4 @@
+type,name,enabled,format,encoding,data,escapes,at_crlf,suffix,checksum,fixed_hex,delay_ms,shortcut,match_mode,match
+batch,握手,true,HEX,UTF-8,01 02 00 FF,false,false,无,无,,100,,,
+batch,查询,true,文本,UTF-8,QUERY,false,false,CRLF,无,,250,,,
+

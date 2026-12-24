@@ -1,0 +1,23 @@
+[app]
+name = "SCOMM Viva"
+id = "dev.scomm.viva"
+version = "1.0.1"
+executable = "SCOMMViva"
+package = "."
+
+[build]
+out = "dist"
+
+[mac]
+min_system = "13.0"
+category = "public.app-category.developer-tools"
+
+[mac.info]
+NSLocalNetworkUsageDescription = "SCOMM Viva connects to serial adapters and network devices you select."
+
+[linux]
+category = "Development"
+comment = "Serial, TCP and UDP communications debugger"
+depends = ["libxcb1", "libpango-1.0-0", "libpangocairo-1.0-0", "libcairo2", "fonts-noto-cjk"]
+keywords = ["Serial", "TCP", "UDP", "Debug"]
+

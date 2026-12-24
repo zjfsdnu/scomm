@@ -2,6 +2,18 @@
 
 基于 Go 和 Viva 的串口网络二合一调试助手。一个窗口可以同时打开一路串口和一路网络连接。TCP 服务端可管理多个客户端。当前版本 **v1.0.2**，显示在窗口标题、界面左上角和「帮助」中。
 
+## 界面截图
+
+![默认界面](docs/screenshots/scomm-viva-1.0.1.png)
+
+![波特率下拉列表](docs/screenshots/scomm-viva-1.0.1-baud.png)
+
+![展开工具面板](docs/screenshots/scomm-viva-1.0.1-tools.png)
+
+原版 SCOMM 5.15 参考：
+
+![SCOMM 5.15](docs/screenshots/scomm-5.15-windows.png)
+
 | 系统 | 打开方式 |
 | --- | --- |
 | macOS Apple Silicon | 打开 DMG，将 SCOMM Viva.app 拖入 Applications。开发包使用临时签名，跨机器分发请用 Developer ID 签名并公证。如需调试局域网设备，请允许本地网络访问。 |

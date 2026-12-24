@@ -19,7 +19,10 @@ import (
 	"scomm_viva/internal/console"
 )
 
-const serialWidth = 240
+const (
+	serialWidth = 240
+	Version     = "1.0.2"
+)
 
 var (
 	channels  = []comm.Channel{comm.Serial, comm.Network}
@@ -137,7 +140,7 @@ func (m *Model) applyTheme() {
 }
 
 func (m *Model) WindowConfig() app.Config {
-	return app.Config{Title: "SCOMM Viva · 串口网络调试助手", Class: "SCOMMViva", Width: m.cfg.Width, Height: m.cfg.Height,
+	return app.Config{Title: "SCOMM Viva " + Version + " · 串口网络调试助手", Class: "SCOMMViva", Width: m.cfg.Width, Height: m.cfg.Height,
 		MinWidth: 820, MinHeight: 600, Tree: &m.tree, Invalidator: &m.invalidator, OnWake: m.wake,
 		OnResize: func(size gfx.Size) {
 			width := int(size.Width)

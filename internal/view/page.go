@@ -17,6 +17,7 @@ func (m *Model) page() {
 	ui.Column().Fill().Pad(12).Gap(8).Children(func() {
 		ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
 			ui.Text("SCOMM").FontSize(24).Bold()
+			ui.Text("v" + Version).Muted().FontSize(12)
 			ui.Text("串口网络调试助手").Muted().Grow(1)
 			files := ui.Button("文件")
 			if files.Clicked() {

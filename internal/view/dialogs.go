@@ -19,6 +19,7 @@ func (m *Model) dialogs() {
 	ui.Modal(&m.sendFiles, "从文件发送", ui.ModalSpec{Width: 510}, m.sendFileOptions, nil)
 	ui.Modal(&m.help, "使用说明", ui.ModalSpec{Width: 480}, func() {
 		ui.Column().FillWidth().Gap(8).Children(func() {
+			ui.Text("SCOMM Viva " + Version).Muted()
 			ui.Wrap("分别打开串口和网络连接。切换左侧标签不会关闭连接。TCP 服务端在网络页选择指定客户端或所有客户端。").FillWidth()
 			ui.Wrap("默认 Enter 发送，Shift+Enter 换行。也可用 Ctrl+Enter 或 ⌘+Enter 发送。").FillWidth()
 			ui.Wrap("透传使用原始字节，自动应答按收到的帧匹配。接收原始文件时，请先开始保存，再从对端发出数据。").FillWidth()

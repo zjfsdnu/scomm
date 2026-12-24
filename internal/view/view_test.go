@@ -30,6 +30,9 @@ func TestWorkspaceLayouts(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		if err := s.Expect("text", "v"+Version); err != nil {
+			t.Fatal(err)
+		}
 		for _, action := range []string{"网络设置", "深色", "文件", "接收文件和日志"} {
 			if err := s.ClickLabel(action); err != nil {
 				t.Fatal(err)

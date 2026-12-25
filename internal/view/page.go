@@ -14,10 +14,9 @@ import (
 
 func (m *Model) page() {
 	wide := m.cfg.Width >= 1080
-	ui.Column().Fill().Pad(12).Gap(8).Children(func() {
+	ui.Column().Fill().Pad(windowPadding).Gap(8).Children(func() {
 		ui.Row().FillWidth().Items(ui.Center).Gap(8).Children(func() {
 			ui.Text("SCOMM").FontSize(24).Bold()
-			ui.Text("v" + Version).Muted().FontSize(12)
 			ui.Text("串口网络调试助手").Muted().Grow(1)
 			files := ui.Button("文件")
 			if files.Clicked() {
@@ -63,16 +62,19 @@ func (m *Model) page() {
 				m.help = true
 			}
 		})
-		ui.Row().Grow(1).FillWidth().Gap(8).Children(func() {
-			m.sidebar()
+		showTools := wide && !m.cfg.HideTools
+		panes := m.layoutPanes(showTools)
+		ui.Row().Grow(1).FillWidth().Children(func() {
+			m.sidebar(float32(panes.sidebar))
+			ui.Splitter(&m.sidebarSplit).Mins(minSidebarWidth, float32(workspaceMinimum(showTools))).
+				Maxs(maxSidebarWidth, 0).SplitterThickness(dividerWidth).Label("调整左侧栏宽度")
 			ui.Column().Grow(1).FillHeight().Gap(8).Children(func() {
 				ui.Row().Grow(1).FillWidth().Children(func() {
-					if wide && !m.cfg.HideTools {
-						width := min(float32(m.cfg.Width-310), max(410, m.split.Pos))
-						m.logPanel(ui.Column().Width(width).FillHeight())
-						ui.Splitter(&m.split).Mins(410, 260).Label("调整工具面板宽度")
+					if showTools {
+						m.logPanel(ui.Column().Width(float32(panes.log)).FillHeight())
+						ui.Splitter(&m.toolSplit).Mins(minLogWidth, minToolWidth).
+							Maxs(0, maxToolWidth).SplitterThickness(dividerWidth).Label("调整工具面板宽度")
 						ui.Column().Grow(1).FillHeight().PadLeft(4).Children(m.toolbox)
-						m.cfg.ToolWidth = max(264, m.cfg.Width-24-serialWidth-16-int(width))
 					} else {
 						m.logPanel(ui.Column().Grow(1).FillHeight())
 					}
@@ -92,8 +94,8 @@ func (m *Model) card(box ui.Box) ui.Box {
 	return box.Background(m.theme.Card).Border(1, m.theme.Border).Radius(8)
 }
 
-func (m *Model) sidebar() {
-	m.card(ui.Column()).Width(serialWidth).FillHeight().Pad(8).Gap(6).Children(func() {
+func (m *Model) sidebar(width float32) {
+	m.card(ui.Column()).Width(width).FillHeight().Pad(8).Gap(6).Children(func() {
 		previousTab := m.tab
 		ui.Tabs(&m.tab, channels, func(c comm.Channel) string { return string(c) + "设置" })
 		if m.tab != previousTab {
@@ -158,7 +160,7 @@ func (m *Model) sendControls() {
 	wasHex := before == "HEX"
 	ui.Row().FillWidth().Gap(4).Items(ui.Center).Children(func() {
 		ui.Choice(&p.Format, formats, formatLabel).Grow(1)
-		if ui.Button("附加位…").Clicked() {
+		if ui.Button("附加位…").PadSides(6, 10, 6, 10).Clicked() {
 			m.sendSettings = true
 		}
 	})

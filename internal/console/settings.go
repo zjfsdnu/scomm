@@ -29,26 +29,26 @@ type History struct {
 }
 
 type Settings struct {
-	Serial                               comm.SerialConfig
-	Network                              comm.NetworkConfig
-	EnterSend                            bool
-	Dark, HideTools                      bool
-	Width, Height, ToolWidth             int
-	Follow, Timestamp, Hex, Wrap, HideRX bool
-	RXEncoding                           string
-	FrameMax, FrameIdle, LoopMS, Repeat  string
-	FrameEnd                             string
-	Drafts                               [2]Payload
-	Quick, Batch                         []Command
-	Rules                                []Rule
-	History                              []History
+	Serial                                 comm.SerialConfig
+	Network                                comm.NetworkConfig
+	EnterSend                              bool
+	Dark, HideTools                        bool
+	Width, Height, SidebarWidth, ToolWidth int
+	Follow, Timestamp, Hex, Wrap, HideRX   bool
+	RXEncoding                             string
+	FrameMax, FrameIdle, LoopMS, Repeat    string
+	FrameEnd                               string
+	Drafts                                 [2]Payload
+	Quick, Batch                           []Command
+	Rules                                  []Rule
+	History                                []History
 }
 
 func Defaults() Settings {
 	return Settings{
 		Serial:  comm.SerialConfig{Baud: "115200", Bits: "8", Stop: "1", Parity: "NONE", Flow: "NONE"},
 		Network: comm.NetworkConfig{Mode: "TCP Client", Family: "IPv4", Local: "127.0.0.1:0", Remote: "127.0.0.1:8080", Filter: "关闭"},
-		Width:   1280, Height: 800, ToolWidth: 300, HideTools: true, EnterSend: true, Follow: true, Timestamp: true, Wrap: true, RXEncoding: "UTF-8",
+		Width:   1280, Height: 800, ToolWidth: 264, HideTools: true, EnterSend: true, Follow: true, Timestamp: true, Wrap: true, RXEncoding: "UTF-8",
 		FrameMax: "4096", FrameIdle: "20", LoopMS: "1000", Repeat: "1",
 		Drafts: [2]Payload{{Format: "文本", Encoding: "UTF-8", Suffix: "无", Checksum: "无", Newline: "LF"}, {Format: "文本", Encoding: "UTF-8", Suffix: "无", Checksum: "无", Newline: "LF"}},
 	}

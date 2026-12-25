@@ -3,6 +3,7 @@ package view
 
 import (
 	"fmt"
+	"math"
 	"net"
 	"slices"
 	"strconv"
@@ -20,8 +21,17 @@ import (
 )
 
 const (
-	serialWidth = 240
-	Version     = "1.0.4"
+	Version = "1.0.5"
+
+	windowPadding       = 12
+	minimumWindowWidth  = 820
+	minimumWindowHeight = 600
+	dividerWidth        = 8
+	minSidebarWidth     = 224
+	maxSidebarWidth     = 480
+	minLogWidth         = 410
+	minToolWidth        = 244
+	maxToolWidth        = 480
 )
 
 var (
@@ -67,7 +77,8 @@ type Model struct {
 	composerIDs                           [2]gfx.ID
 	invalidator                           app.Invalidator
 	tab, sendChannel, receiveChannel      comm.Channel
-	split                                 ui.SplitterState
+	sidebarSplit, toolSplit               ui.SplitterState
+	lastPanes                             paneWidths
 	tool                                  string
 	ports                                 []string
 	interfaces                            []string
@@ -109,9 +120,13 @@ func New(settings console.Settings, path, notice string) *Model {
 			settings.Drafts[i].Newline = "LF"
 		}
 	}
-	settings.Width = max(settings.Width, 820)
-	settings.Height = max(settings.Height, 600)
-	settings.ToolWidth = min(480, max(264, settings.ToolWidth))
+	settings.Width = max(settings.Width, minimumWindowWidth)
+	settings.Height = max(settings.Height, minimumWindowHeight)
+	if settings.SidebarWidth <= 0 {
+		settings.SidebarWidth = 240
+	}
+	settings.SidebarWidth = min(maxSidebarWidth, max(minSidebarWidth, settings.SidebarWidth))
+	settings.ToolWidth = min(maxToolWidth, max(minToolWidth, settings.ToolWidth))
 	m := &Model{cfg: settings, path: path, notice: notice, tab: comm.Serial, sendChannel: comm.Serial, receiveChannel: comm.Serial,
 		tool: toolNames[0], logFilter: "全部", bridgeDirection: "双向", logView: &textview.View{},
 		diskMode: "时间戳日志", file: captureOptions{chunk: "1024", gap: "0"},
@@ -120,7 +135,6 @@ func New(settings console.Settings, path, notice string) *Model {
 	scope := m.tree.Feature("composer")
 	m.composerIDs = [2]gfx.ID{m.tree.ID(scope, "serial-data"), m.tree.ID(scope, "network-data")}
 	m.applyTheme()
-	m.split.Pos = float32(settings.Width - 24 - serialWidth - 8 - 8 - settings.ToolWidth)
 	m.engine = console.NewEngine(m.invalidator.Invalidate)
 	m.refreshPorts()
 	m.interfaces = []string{""}
@@ -145,20 +159,55 @@ func (m *Model) applyTheme() {
 }
 
 func (m *Model) WindowConfig() app.Config {
-	return app.Config{Title: "SCOMM Viva " + Version + " · 串口网络调试助手", Class: "SCOMMViva", Width: m.cfg.Width, Height: m.cfg.Height,
-		MinWidth: 820, MinHeight: 600, Tree: &m.tree, Invalidator: &m.invalidator, OnWake: m.wake,
+	return app.Config{Title: "SCOMM Viva · 串口网络调试助手", Class: "SCOMMViva", Width: m.cfg.Width, Height: m.cfg.Height,
+		MinWidth: minimumWindowWidth, MinHeight: minimumWindowHeight, Tree: &m.tree, Invalidator: &m.invalidator, OnWake: m.wake,
 		OnResize: func(size gfx.Size) {
-			width := int(size.Width)
-			if width >= 1024 && m.cfg.Width >= 1024 {
-				m.split.Pos += float32(width - m.cfg.Width)
-			} else if width >= 1024 {
-				m.split.Pos = float32(width - 24 - serialWidth - 16 - m.cfg.ToolWidth)
-			}
-			if width >= 820 && size.Height >= 600 {
-				m.cfg.Width, m.cfg.Height = width, int(size.Height)
-			}
+			m.cfg.Width = max(minimumWindowWidth, int(size.Width))
+			m.cfg.Height = max(minimumWindowHeight, int(size.Height))
 		}}
 }
+
+type paneWidths struct {
+	sidebar, workspace, log int
+}
+
+func (m *Model) rememberPaneWidths() {
+	// Only changes reported by the dividers replace the saved preferences.
+	// A narrower window may temporarily reduce the displayed widths.
+	last := m.lastPanes
+	if pos := int(math.Round(float64(m.sidebarSplit.Pos))); last.sidebar != 0 && pos != last.sidebar {
+		m.cfg.SidebarWidth = pos
+	}
+	if pos := int(math.Round(float64(m.toolSplit.Pos))); last.log != 0 && pos != last.log {
+		m.cfg.ToolWidth = last.workspace - dividerWidth - pos
+	}
+}
+
+func (m *Model) layoutPanes(showTools bool) paneWidths {
+	m.rememberPaneWidths()
+	available := m.cfg.Width - 2*windowPadding - dividerWidth
+	minWorkspace := workspaceMinimum(showTools)
+	sidebarLimit := min(maxSidebarWidth, available-minWorkspace)
+	sidebar := max(minSidebarWidth, min(m.cfg.SidebarWidth, sidebarLimit))
+	widths := paneWidths{sidebar: sidebar, workspace: available - sidebar}
+	m.sidebarSplit.Pos = float32(sidebar)
+	if showTools {
+		toolsLimit := min(maxToolWidth, widths.workspace-dividerWidth-minLogWidth)
+		tools := max(minToolWidth, min(m.cfg.ToolWidth, toolsLimit))
+		widths.log = widths.workspace - dividerWidth - tools
+		m.toolSplit.Pos = float32(widths.log)
+	}
+	m.lastPanes = widths
+	return widths
+}
+
+func workspaceMinimum(showTools bool) int {
+	if showTools {
+		return minLogWidth + dividerWidth + minToolWidth
+	}
+	return minLogWidth
+}
+
 func (m *Model) PageConfig() ui.PageConfig {
 	return ui.PageConfig{View: m.page, Theme: &m.theme, EllipsisTooltips: true}
 }
@@ -198,6 +247,7 @@ func (m *Model) Config() app.Config {
 func (m *Model) composerID() gfx.ID { return m.composerIDs[m.index()] }
 
 func (m *Model) Close() {
+	m.rememberPaneWidths()
 	m.engine.Close()
 	if m.path != "" {
 		saved := m.cfg

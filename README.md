@@ -1,14 +1,14 @@
 # SCOMM Viva
 
-基于 Go 和 Viva 的串口网络二合一调试助手。一个窗口可以同时打开一路串口和一路网络连接。TCP 服务端可管理多个客户端。当前版本 **v1.0.4**，显示在窗口标题、界面左上角和「帮助」中。
+基于 Go 和 Viva 的串口网络二合一调试助手。一个窗口可以同时打开一路串口和一路网络连接。TCP 服务端可管理多个客户端。当前版本 **v1.0.5**，可在「帮助」中查看。
 
 ## 界面截图
 
-![默认界面](docs/screenshots/scomm-viva-1.0.1.png)
+![默认界面](docs/screenshots/scomm-viva-1.0.5.png)
 
-![波特率下拉列表](docs/screenshots/scomm-viva-1.0.1-baud.png)
+![波特率下拉列表](docs/screenshots/scomm-viva-1.0.5-baud.png)
 
-![展开工具面板](docs/screenshots/scomm-viva-1.0.1-tools.png)
+![展开工具面板](docs/screenshots/scomm-viva-1.0.5-tools.png)
 
 原版 SCOMM 5.15 参考：
 
@@ -16,7 +16,7 @@
 
 | 系统 | 打开方式 |
 | --- | --- |
-| macOS Apple Silicon | 打开 DMG，将 SCOMM Viva.app 拖入 Applications。开发包使用临时签名，跨机器分发请用 Developer ID 签名并公证。如需调试局域网设备，请允许本地网络访问。 |
+| macOS Apple Silicon | 挂载 DMG 或解压 ZIP，将 SCOMM Viva.app 拖入 Applications。开发包使用临时签名，跨机器分发请用 Developer ID 签名并公证。如需调试局域网设备，请允许本地网络访问。 |
 | Windows x64 | 解压 ZIP 并双击 SCOMMViva.exe。USB 转串口适配器使用自身驱动，端口号可在设备管理器中查看。 |
 | Linux x64 | 解压 tar.gz 并运行其中的 SCOMMViva。桌面需要 X11 或 XWayland，以及 XCB、Pango、Cairo 和 CJK 字体。文件选择框需要 XDG Desktop Portal、Zenity 或 KDialog。 |
 
@@ -33,7 +33,7 @@ sudo apt install libxcb1 libpango-1.0-0 libpangocairo-1.0-0 libcairo2 fonts-noto
 1. 在左侧选择「串口」或「网络」。串口号和波特率可从列表选择，也可直接输入。串口默认使用 115200、8N1 和无流控。网络地址使用 `主机:端口` 格式，IPv6 如 `[::1]:8080`。TCP Client 可清空本地地址，由系统选择。
 2. 打开连接，在发送区选择「串口发送」或「网络发送」。TCP Server 的客户端选择和 UDP 目的地址位于网络面板。初始本地地址绑定回环。接收局域网连接时填入指定网卡 IP 或通配地址。
 3. 文本支持 UTF-8 和 GBK，HEX 支持空格或逗号分隔。默认用 Enter 发送，Shift+Enter 换行。也可用 Ctrl+Enter 或 macOS 上的 ⌘+Enter 发送。在设置中关闭 Enter 发送后，Enter 用于换行。ASCII 模式下，发送框内多行内容的换行符可在左侧「发送设置 → 内容换行」选择 LF、CR 或 CRLF，默认 LF；「附加位… → 发送换行」用于在整条消息末尾追加行结束符。开启「解析转义」时，`\r\n` 等转义写法仍按原样解析。
-4. 左侧「接收设置」和「发送设置」各自显示格式及选项。切换发送格式时，发送区内容会在 ASCII 与 HEX 之间同步转换；切换串口/网络设置标签时，发送区及发送设置同步切换。点顶部「工具」，或用左侧快捷指令、历史记录入口打开右侧面板。窄窗口会以弹窗显示同一工具面板。批量延迟从上一条写入完成后开始计算。
+4. 左侧「接收设置」和「发送设置」各自显示格式及选项。切换发送格式时，发送区内容会在 ASCII 与 HEX 之间同步转换；切换串口/网络设置标签时，发送区及发送设置同步切换。点顶部「工具」，或用左侧快捷指令、历史记录入口打开右侧面板。窄窗口会以弹窗显示同一工具面板。拖动左侧设置区或右侧工具面板与日志区之间的分隔线可改宽度。正常退出后，应用会保存调整过的宽度。批量延迟从上一条写入完成后开始计算。
 5. 顶部「文件」可发送二进制文件、保存接收原始字节或写入 JSON Lines 日志。接收文件时，先选通道并开始保存，再让设备发送数据，结束后点击停止保存。使用 TCP 服务端时，原始接收文件会按到达顺序写入该网络通道上所有客户端的数据。
 
 ## 通信选项

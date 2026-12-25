@@ -5,6 +5,7 @@ import (
 	"net"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,9 +31,19 @@ func TestWorkspaceLayouts(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := s.Expect("text", "v"+Version); err != nil {
+		if s.HasText(Version) || strings.Contains(m.WindowConfig().Title, Version) {
+			t.Fatal("main window displays the version")
+		}
+		if err := s.ClickLabel("帮助"); err != nil {
 			t.Fatal(err)
 		}
+		if err := s.Expect("text", Version); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Keys("Escape"); err != nil {
+			t.Fatal(err)
+		}
+
 		for _, action := range []string{"网络设置", "深色", "文件", "接收文件和日志"} {
 			if err := s.ClickLabel(action); err != nil {
 				t.Fatal(err)
@@ -269,5 +280,113 @@ func TestQuickCommandNewlineOption(t *testing.T) {
 	got, err := m.cfg.Quick[0].Bytes()
 	if err != nil || string(got) != "a\r\nb" {
 		t.Fatalf("quick command bytes: %q %v", got, err)
+	}
+}
+
+func TestSidebarAndToolWidths(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	settings := console.Defaults()
+	settings.HideTools = false
+	m := New(settings, path, "")
+	s, err := headless.Open(m.Config(), nil, headless.Options{})
+	if err != nil {
+		m.Close()
+		t.Fatal(err)
+	}
+	closed := false
+	t.Cleanup(func() {
+		if !closed {
+			s.Close()
+			m.Close()
+		}
+	})
+	drag := func(label string, delta float32) {
+		t.Helper()
+		hit, err := s.Locate(label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, y := hit.Bounds.X+hit.Bounds.Width/2, hit.Bounds.Y+hit.Bounds.Height/2
+		if err = s.Press(x, y); err != nil {
+			t.Fatal(err)
+		}
+		if err = s.Move(x+delta, y); err != nil {
+			t.Fatal(err)
+		}
+		if err = s.Release(x+delta, y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clean := func() {
+		t.Helper()
+		if err := s.Expect("layout", "clean"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := m.lastPanes.workspace - dividerWidth - m.lastPanes.log; got != 264 {
+		t.Fatalf("default tools width = %d", got)
+	}
+	drag("调整左侧栏宽度", 120)
+	if m.cfg.SidebarWidth != 360 || m.cfg.ToolWidth != 264 {
+		t.Fatalf("after sidebar drag: sidebar %d, tools %d", m.cfg.SidebarWidth, m.cfg.ToolWidth)
+	}
+	drag("调整工具面板宽度", 120)
+	if m.cfg.ToolWidth != 244 || m.cfg.SidebarWidth != 360 {
+		t.Fatalf("after tools shrink: sidebar %d, tools %d", m.cfg.SidebarWidth, m.cfg.ToolWidth)
+	}
+	clean()
+	drag("调整左侧栏宽度", -600)
+	if m.cfg.SidebarWidth != minSidebarWidth || m.cfg.ToolWidth != minToolWidth {
+		t.Fatalf("minimum widths: sidebar %d, tools %d", m.cfg.SidebarWidth, m.cfg.ToolWidth)
+	}
+	clean()
+	drag("调整左侧栏宽度", 360-minSidebarWidth)
+	drag("调整工具面板宽度", -140)
+	if m.cfg.ToolWidth != 384 {
+		t.Fatalf("tools width after widening = %d", m.cfg.ToolWidth)
+	}
+	drag("调整左侧栏宽度", 500)
+	if m.cfg.SidebarWidth != 480 || m.cfg.ToolWidth != 384 {
+		t.Fatalf("after sidebar reaches maximum: sidebar %d, tools %d", m.cfg.SidebarWidth, m.cfg.ToolWidth)
+	}
+	if err := s.Resize(1080, 800); err != nil {
+		t.Fatal(err)
+	}
+	if m.lastPanes.sidebar >= 480 || m.lastPanes.log < minLogWidth || m.cfg.SidebarWidth != 480 || m.cfg.ToolWidth != 384 {
+		t.Fatalf("narrow layout lost its preferences: %+v, sidebar %d, tools %d", m.lastPanes, m.cfg.SidebarWidth, m.cfg.ToolWidth)
+	}
+	clean()
+	if err := s.Resize(1500, 800); err != nil {
+		t.Fatal(err)
+	}
+	if m.lastPanes.sidebar != 480 || m.lastPanes.workspace-dividerWidth-m.lastPanes.log != 384 {
+		t.Fatalf("widths did not return: %+v", m.lastPanes)
+	}
+	clean()
+	if err := s.Resize(820, 600); err != nil {
+		t.Fatal(err)
+	}
+	if m.lastPanes.workspace < minLogWidth || m.lastPanes.log != 0 || m.cfg.SidebarWidth != 480 {
+		t.Fatalf("small window: %+v, preferred sidebar %d", m.lastPanes, m.cfg.SidebarWidth)
+	}
+	s.Close()
+	m.Close()
+	closed = true
+	saved, err := console.Load(path)
+	if err != nil || saved.SidebarWidth != 480 || saved.ToolWidth != 384 {
+		t.Fatalf("saved widths: sidebar %d, tools %d, error %v", saved.SidebarWidth, saved.ToolWidth, err)
+	}
+	reopened := New(saved, "", "")
+	defer reopened.Close()
+	second, err := headless.Open(reopened.Config(), nil, headless.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	if err = second.Resize(1500, 800); err != nil {
+		t.Fatal(err)
+	}
+	if reopened.lastPanes.sidebar != 480 || reopened.lastPanes.workspace-dividerWidth-reopened.lastPanes.log != 384 {
+		t.Fatalf("restored pane widths: %+v", reopened.lastPanes)
 	}
 }

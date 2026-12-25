@@ -140,7 +140,7 @@ func (m *Model) receiveControls() {
 	m.cfg.Hex = mode == "HEX"
 	ui.Row().FillWidth().Gap(4).Children(func() {
 		ui.Checkbox(&m.cfg.Timestamp, "日志模式")
-		ui.Checkbox(&m.cfg.Wrap, "自动换行")
+		ui.Checkbox(&m.cfg.Wrap, "按宽度换行")
 	})
 	ui.Row().FillWidth().Gap(4).Items(ui.Center).Children(func() {
 		ui.Checkbox(&m.cfg.Follow, "自动滚屏")

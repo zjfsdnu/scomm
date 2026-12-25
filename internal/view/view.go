@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	Version = "1.0.5"
+	Version = "1.0.6"
 
 	windowPadding       = 12
 	minimumWindowWidth  = 820
@@ -46,6 +46,13 @@ type streamKey struct {
 	comm.Target
 	kind string
 }
+
+type displayTail struct {
+	bytes      []byte
+	trailingCR bool
+}
+
+var receivedNewlines = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 
 type logLine struct {
 	seq  uint64
@@ -98,7 +105,7 @@ type Model struct {
 	logSource                             logSource
 	logRev, lastSeq, retained             uint64
 	records                               []console.LogEntry
-	displayTails                          map[streamKey][]byte
+	displayTails                          map[streamKey]displayTail
 	logFilter, logQuery, toolQuery        string
 	bridgeDirection                       string
 	bridgeActive                          bool
@@ -130,7 +137,7 @@ func New(settings console.Settings, path, notice string) *Model {
 	m := &Model{cfg: settings, path: path, notice: notice, tab: comm.Serial, sendChannel: comm.Serial, receiveChannel: comm.Serial,
 		tool: toolNames[0], logFilter: "全部", bridgeDirection: "双向", logView: &textview.View{},
 		diskMode: "时间戳日志", file: captureOptions{chunk: "1024", gap: "0"},
-		displayTails: make(map[streamKey][]byte),
+		displayTails: make(map[streamKey]displayTail),
 		check:        console.Payload{Format: "HEX", Encoding: "UTF-8", Checksum: "CRC16/MODBUS"}}
 	scope := m.tree.Feature("composer")
 	m.composerIDs = [2]gfx.ID{m.tree.ID(scope, "serial-data"), m.tree.ID(scope, "network-data")}
@@ -309,15 +316,12 @@ func (m *Model) wake() {
 	}
 	m.records = append(m.records, fresh...)
 	for _, rec := range fresh {
-		if line, ok := m.renderLog(rec); ok {
-			m.logSource.lines = append(m.logSource.lines, line)
-			m.logSource.longest = max(m.logSource.longest, len(line.text))
-		}
+		m.appendLog(rec)
 	}
 	m.logRev++
 }
 
-func (m *Model) renderLog(e console.LogEntry) (logLine, bool) {
+func (m *Model) appendLog(e console.LogEntry) {
 	text := e.Message
 	if e.Kind == "RX" || e.Kind == "TX" {
 		data := e.Data
@@ -331,9 +335,11 @@ func (m *Model) renderLog(e console.LogEntry) (logLine, bool) {
 				text = console.Decode(data, m.cfg.RXEncoding)
 			} else {
 				key := streamKey{e.Target, e.Kind}
-				var tail []byte
-				text, tail = console.DecodeChunk(data, m.displayTails[key], m.cfg.RXEncoding)
-				if len(tail) == 0 || len(data) < len(e.Data) {
+				previous := m.displayTails[key]
+				var tail displayTail
+				text, tail.bytes = console.DecodeChunk(data, previous.bytes, m.cfg.RXEncoding)
+				tail.trailingCR = e.Kind == "RX" && strings.HasSuffix(text, "\r") && len(tail.bytes) == 0
+				if (len(tail.bytes) == 0 && !tail.trailingCR) || len(data) < len(e.Data) {
 					delete(m.displayTails, key)
 				} else {
 					if len(m.displayTails) >= 1024 {
@@ -341,17 +347,30 @@ func (m *Model) renderLog(e console.LogEntry) (logLine, bool) {
 					}
 					m.displayTails[key] = tail
 				}
+				// CR was already displayed as a line ending in the previous frame.
+				if stripped, splitCRLF := strings.CutPrefix(text, "\n"); previous.trailingCR && splitCRLF {
+					text = stripped
+					if len(e.Data) == 1 {
+						return
+					}
+				}
 			}
 			text = strings.ReplaceAll(text, "\x00", "␀")
-			text = strings.ReplaceAll(text, "\r\n", " ↵ ")
-			text = strings.ReplaceAll(text, "\r", " ␍ ")
-			text = strings.ReplaceAll(text, "\n", " ↵ ")
+			if e.Kind == "RX" {
+				text = receivedNewlines.Replace(text)
+			} else {
+				text = strings.ReplaceAll(text, "\r\n", " ↵ ")
+				text = strings.ReplaceAll(text, "\r", " ␍ ")
+				text = strings.ReplaceAll(text, "\n", " ↵ ")
+			}
 			text = strings.ReplaceAll(text, "\t", "    ")
 		}
 		if len(data) < len(e.Data) {
 			text += fmt.Sprintf(" … [%d B]", len(e.Data))
 		}
 	}
+	// The next record already starts on a new row. Keep any preceding blank lines.
+	text = strings.TrimSuffix(text, "\n")
 	if m.cfg.Timestamp {
 		prefix := fmt.Sprintf("%s  %-4s  %s", e.At.Format("15:04:05.000"), e.Kind, e.Channel)
 		if e.Peer != "" {
@@ -363,15 +382,18 @@ func (m *Model) renderLog(e console.LogEntry) (logLine, bool) {
 		text = prefix + "   " + text
 	}
 	if m.cfg.HideRX && e.Kind == "RX" {
-		return logLine{}, false
+		return
 	}
 	if m.logFilter != "全部" && string(e.Channel) != m.logFilter {
-		return logLine{}, false
+		return
 	}
 	if m.logQuery != "" && !strings.Contains(strings.ToLower(text), strings.ToLower(m.logQuery)) {
-		return logLine{}, false
+		return
 	}
-	return logLine{e.Seq, text, e.Kind}, true
+	for row := range strings.SplitSeq(text, "\n") {
+		m.logSource.lines = append(m.logSource.lines, logLine{e.Seq, row, e.Kind})
+		m.logSource.longest = max(m.logSource.longest, len(row))
+	}
 }
 
 func (m *Model) rebuild() {
@@ -381,10 +403,7 @@ func (m *Model) rebuild() {
 	clear(m.logSource.lines)
 	m.logSource.lines = m.logSource.lines[:0]
 	for _, rec := range m.records {
-		if line, ok := m.renderLog(rec); ok {
-			m.logSource.lines = append(m.logSource.lines, line)
-			m.logSource.longest = max(m.logSource.longest, len(line.text))
-		}
+		m.appendLog(rec)
 	}
 	m.logRev++
 }

@@ -5,6 +5,7 @@ import (
 	"net"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -91,10 +92,18 @@ func TestNetworkWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if _, err = c.Write([]byte("ready\r\n")); err != nil {
+	response := "RTSP/1.0 200 OK\r\nCSeq: 2\r\nContent-Type: application/sdp\r\n\r\nv=0\r\nm=video 0 RTP/AVP 96\r\n"
+	if _, err = io.WriteString(c, response); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Expect("text", "ready", "within", "3000"); err != nil {
+	if err := s.Expect("text", "m=video 0 RTP/AVP 96", "within", "3000"); err != nil {
+		t.Fatal(err)
+	}
+	click("按宽度换行")
+	if m.cfg.Wrap {
+		t.Fatal("width wrapping is still enabled")
+	}
+	if err := s.Expect("text", "Content-Type: application/sdp"); err != nil {
 		t.Fatal(err)
 	}
 	click("TCP 发送目标")
@@ -121,6 +130,54 @@ func TestNetworkWorkspace(t *testing.T) {
 	if err := s.Expect("text", "TX 9 B", "within", "3000"); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestReceiveLogContentNewlines(t *testing.T) {
+	m := New(console.Defaults(), "", "")
+	t.Cleanup(m.Close)
+	m.logQuery = "content-type"
+	m.records = []console.LogEntry{{Seq: 1, Event: comm.Event{
+		Target: comm.Target{Channel: comm.Network, Peer: "127.0.0.1:8554"}, Kind: "RX",
+		Data: []byte("RTSP/1.0 200 OK\r\nContent-Type: application/sdp\r\n\r\nv=0\nm=video 0 RTP/AVP 96\ra=control:trackID=0\r\n"),
+		At:   time.Date(2026, time.December, 25, 9, 0, 7, 419000000, time.UTC),
+	}}}
+	m.rebuild()
+	assertRows := func(want []string) {
+		t.Helper()
+		var rows []string
+		for n := m.logSource.First(); n < m.logSource.First()+m.logSource.Count(); n++ {
+			rows = append(rows, m.logSource.Line(n))
+		}
+		if !slices.Equal(rows, want) {
+			t.Fatalf("received rows = %q, want %q", rows, want)
+		}
+	}
+	assertRows([]string{
+		"09:00:07.419  RX    网络 · 127.0.0.1:8554   RTSP/1.0 200 OK",
+		"Content-Type: application/sdp", "", "v=0", "m=video 0 RTP/AVP 96", "a=control:trackID=0",
+	})
+
+	m.cfg.Timestamp = false
+	m.logQuery = ""
+	m.records = nil
+	m.rebuild()
+	appendFrame := func(peer, data string, datagram bool) {
+		m.appendLog(console.LogEntry{Event: comm.Event{
+			Target: comm.Target{Channel: comm.Network, Peer: peer}, Kind: "RX", Data: []byte(data), Datagram: datagram,
+		}})
+	}
+	appendFrame("stream", "first\r", false)
+	appendFrame("other", "\nseparate", false)
+	appendFrame("stream", "\nsecond\r", false)
+	appendFrame("stream", "\n", false)
+	appendFrame("udp", "first datagram\r", true)
+	appendFrame("udp", "\nsecond datagram", true)
+	assertRows([]string{"first", "", "separate", "second", "first datagram", "", "second datagram"})
+
+	m.cfg.Hex = true
+	m.rebuild()
+	appendFrame("stream", "a\r\nb", false)
+	assertRows([]string{"61 0D 0A 62"})
 }
 
 func TestEditableSerialControlsAndSeparateSettings(t *testing.T) {

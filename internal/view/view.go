@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	Version = "1.0.6"
+	Version = "1.0.7"
 
 	windowPadding       = 12
 	minimumWindowWidth  = 820

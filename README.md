@@ -1,6 +1,6 @@
 # SCOMM Viva
 
-基于 Go 和 Viva 的串口网络二合一调试助手。一个窗口可以同时打开一路串口和一路网络连接。TCP 服务端可管理多个客户端。当前版本 **v1.0.6**，可在「帮助」中查看。
+基于 Go 和 Viva 的串口网络二合一调试助手。一个窗口可以同时打开一路串口和一路网络连接。TCP 服务端可管理多个客户端。当前版本 **v1.0.7**，可在「帮助」中查看。
 
 ## 界面截图
 
@@ -53,7 +53,7 @@ sudo apt install libxcb1 libpango-1.0-0 libpangocairo-1.0-0 libcairo2 fonts-noto
 
 ## 开发和打包
 
-使用 Go 1.27.5 和 Viva v0.7.1。macOS 打包需要 Xcode Command Line Tools。三个发布目标可以在 Apple Silicon Mac 上打包。
+使用 Go 1.27.5 和 Viva v0.7.3。macOS 打包需要 Xcode Command Line Tools。三个发布目标可以在 Apple Silicon Mac 上打包。
 
 ```sh
 go run .
